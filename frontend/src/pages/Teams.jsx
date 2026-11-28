@@ -1,8 +1,16 @@
 import { useState, useEffect } from 'react';
-import { Users, Plus, Trash2, UserPlus, X, Briefcase, ExternalLink, UserCog } from 'lucide-react';
+import {
+  Users, Plus, Trash2, UserPlus, X, Briefcase, ExternalLink,
+  UserCog, MessageSquare, Send
+} from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+
+const DEPT_COLORS = {
+  Engineering: '#6366F1', Marketing: '#F59E0B', Sales: '#10B981',
+  HR: '#EC4899', Finance: '#14B8A6', Design: '#8B5CF6'
+};
 
 export default function Teams() {
   const { user } = useAuth();
@@ -13,11 +21,10 @@ export default function Teams() {
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading]     = useState(true);
   const [showTeamModal, setShowTeamModal]       = useState(false);
-  const [showMemberModal, setShowMemberModal]   = useState(null); // team id
-  const [showLeaderModal, setShowLeaderModal]   = useState(null); // team id
+  const [showMemberModal, setShowMemberModal]   = useState(null);
+  const [showLeaderModal, setShowLeaderModal]   = useState(null);
   const [leaderForm, setLeaderForm]             = useState({ leader_id: '' });
-  
-  // Leaders Chat State
+
   const [showLeaderChat, setShowLeaderChat]     = useState(false);
   const [leaderMessages, setLeaderMessages]     = useState([]);
   const [leaderChatInput, setLeaderChatInput]   = useState('');
@@ -64,7 +71,7 @@ export default function Teams() {
       setTeams([res.data, ...teams]);
       setShowTeamModal(false);
       setTeamForm({ name: '', department: '', leader_id: '' });
-      fetchTeams(); // refresh to get member list
+      fetchTeams();
     } catch (e) {
       alert(e.response?.data?.error || 'Failed to create team');
     }
@@ -118,269 +125,273 @@ export default function Teams() {
       const res = await api.post('/leaders_chat/messages', { content: leaderChatInput });
       setLeaderMessages([...leaderMessages, res.data]);
       setLeaderChatInput('');
-    } catch (e) { alert('Failed to send message'); }
+    } catch { alert('Failed to send message'); }
   };
 
   const removeMember = async (teamId, empId) => {
     try {
       await api.delete(`/teams/${teamId}/members/${empId}`);
       fetchTeams();
-    } catch (e) { alert('Failed to remove member'); }
-  };
-
-  const DEPT_COLORS = {
-    Engineering: '#6366F1', Marketing: '#F59E0B', Sales: '#10B981',
-    HR: '#EC4899', Finance: '#14B8A6', Design: '#8B5CF6'
+    } catch { alert('Failed to remove member'); }
   };
 
   return (
     <>
       <div className="page-header">
         <div>
+          <div className="page-eyebrow"><Users size={13} /> Organisation</div>
           <h1 className="page-title">Teams</h1>
-          <p style={{ color: 'var(--text-muted)' }}>Manage team structures and assignments.</p>
+          <p className="page-subtitle">Manage team structures, leaders and member assignments.</p>
         </div>
-        {isAdmin && (
-          <button className="btn" style={{ width: 'auto' }} onClick={() => setShowTeamModal(true)}>
-            <Plus size={18} style={{ marginRight: '0.5rem' }} />
-            Create Team
-          </button>
-        )}
-        {(isAdmin || teams.some(t => t.is_leader)) && (
-          <button className="btn" style={{ width: 'auto', marginLeft: '1rem', backgroundColor: 'var(--text-main)', color: 'var(--surface)' }} onClick={() => setShowLeaderChat(!showLeaderChat)}>
-            <Users size={18} style={{ marginRight: '0.5rem' }} />
-            {showLeaderChat ? 'Hide Leaders Chat' : 'Leaders Chat'}
-          </button>
-        )}
+        <div className="page-actions">
+          {isAdmin && (
+            <button className="btn" onClick={() => setShowTeamModal(true)}>
+              <Plus size={17} /> Create team
+            </button>
+          )}
+          {(isAdmin || teams.some(t => t.is_leader)) && (
+            <button className="btn btn-secondary" onClick={() => setShowLeaderChat(!showLeaderChat)}>
+              <MessageSquare size={17} />
+              {showLeaderChat ? 'Hide leaders chat' : 'Leaders chat'}
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Stats */}
-      <div className="stats-grid" style={{ marginBottom: '1.5rem' }}>
+      <div className="stats-grid">
         <div className="stat-card">
-          <div className="stat-info"><p>Total Teams</p><h3>{teams.length}</h3></div>
+          <div className="stat-info"><p>Total Teams</p><h3>{teams.length}</h3><p style={{ marginTop: '0.25rem', fontSize: '0.72rem', textTransform: 'none', letterSpacing: 0 }}>Across all departments</p></div>
           <div className="stat-icon"><Briefcase size={20} /></div>
         </div>
         <div className="stat-card">
-          <div className="stat-info"><p>Total Members</p><h3>{teams.reduce((s, t) => s + (t.member_count || 0), 0)}</h3></div>
-          <div className="stat-icon" style={{ backgroundColor: 'var(--success-bg)', color: 'var(--success-text)' }}><Users size={20} /></div>
+          <div className="stat-info"><p>Total Members</p><h3>{teams.reduce((s, t) => s + (t.member_count || 0), 0)}</h3><p style={{ marginTop: '0.25rem', fontSize: '0.72rem', textTransform: 'none', letterSpacing: 0 }}>Active team placements</p></div>
+          <div className="stat-icon" style={{ background: 'var(--success-bg)', color: 'var(--success-text)' }}><Users size={20} /></div>
         </div>
         <div className="stat-card">
-          <div className="stat-info"><p>Departments</p><h3>{new Set(teams.map(t => t.department).filter(Boolean)).size}</h3></div>
-          <div className="stat-icon" style={{ backgroundColor: 'var(--warning-bg)', color: 'var(--warning-text)' }}><Briefcase size={20} /></div>
+          <div className="stat-info"><p>Departments</p><h3>{new Set(teams.map(t => t.department).filter(Boolean)).size}</h3><p style={{ marginTop: '0.25rem', fontSize: '0.72rem', textTransform: 'none', letterSpacing: 0 }}>Represented in teams</p></div>
+          <div className="stat-icon" style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}><Briefcase size={20} /></div>
         </div>
         <div className="stat-card">
-          <div className="stat-info"><p>Avg Team Size</p><h3>{teams.length ? (teams.reduce((s, t) => s + t.member_count, 0) / teams.length).toFixed(1) : 0}</h3></div>
-          <div className="stat-icon" style={{ backgroundColor: 'rgba(236,72,153,0.1)', color: '#EC4899' }}><Users size={20} /></div>
+          <div className="stat-info"><p>Avg Team Size</p><h3>{teams.length ? (teams.reduce((s, t) => s + t.member_count, 0) / teams.length).toFixed(1) : 0}</h3><p style={{ marginTop: '0.25rem', fontSize: '0.72rem', textTransform: 'none', letterSpacing: 0 }}>Members per team</p></div>
+          <div className="stat-icon" style={{ background: 'rgba(236,72,153,0.12)', color: '#EC4899' }}><Users size={20} /></div>
         </div>
       </div>
 
-      {loading && <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>Loading teams...</div>}
+      {loading && <div className="loading-state"><div className="spinner" /><p>Loading teams…</p></div>}
 
       {!loading && teams.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '4rem', backgroundColor: 'var(--surface)', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
-          <Briefcase size={40} style={{ color: 'var(--text-muted)', marginBottom: '1rem' }} />
-          <p style={{ color: 'var(--text-muted)' }}>No teams created yet. Click "Create Team" to get started.</p>
+        <div className="panel">
+          <div className="empty-state">
+            <Briefcase size={38} />
+            <h3>No teams created yet</h3>
+            <p>Create your first team to start assigning work and tracking performance.</p>
+            {isAdmin && (
+              <button className="btn" style={{ marginTop: '0.5rem' }} onClick={() => setShowTeamModal(true)}>
+                <Plus size={16} /> Create team
+              </button>
+            )}
+          </div>
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'flex-start' }}>
-        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '1.5rem' }}>
+      <div className="teams-layout">
+        <div className="teams-grid">
           {teams.map(team => {
-          const deptColor = DEPT_COLORS[team.department] || '#6366F1';
-          return (
-            <div key={team.id} className="table-container" style={{ padding: '1.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
-                <div>
-                  <h3 style={{ fontWeight: 700, fontSize: '1.1rem', marginBottom: '0.25rem' }}>{team.name}</h3>
-                  {team.department && (
-                    <span style={{ fontSize: '0.75rem', padding: '0.2rem 0.6rem', borderRadius: 9999, backgroundColor: `${deptColor}20`, color: deptColor, fontWeight: 600 }}>
-                      {team.department}
-                    </span>
+            const deptColor = DEPT_COLORS[team.department] || '#6366F1';
+            return (
+              <div key={team.id} className="team-card">
+                <div className="team-card-header">
+                  <div>
+                    <h3 className="team-name">{team.name}</h3>
+                    {team.department && (
+                      <span
+                        className="badge"
+                        style={{ marginTop: '0.35rem', backgroundColor: `${deptColor}20`, color: deptColor }}
+                      >
+                        {team.department}
+                      </span>
+                    )}
+                  </div>
+                  {isAdmin && (
+                    <div className="team-actions">
+                      <button className="icon-btn success" onClick={() => navigate(`/teams/${team.id}`)} title="Open workspace" aria-label="Open workspace">
+                        <ExternalLink size={15} />
+                      </button>
+                      <button className="icon-btn" onClick={() => setShowMemberModal(team.id)} title="Add member" aria-label="Add member">
+                        <UserPlus size={15} />
+                      </button>
+                      <button className="icon-btn warning" onClick={() => { setShowLeaderModal(team.id); setLeaderForm({ leader_id: team.leader_id || '' }); }} title="Change leader" aria-label="Change leader">
+                        <UserCog size={15} />
+                      </button>
+                      <button className="icon-btn danger" onClick={() => deleteTeam(team.id)} title="Delete team" aria-label="Delete team">
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
                   )}
                 </div>
-                {isAdmin && (
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <button onClick={() => navigate(`/teams/${team.id}`)}
-                      title="Open Workspace"
-                      style={{ padding: '0.375rem', background: 'rgba(16,185,129,0.1)', border: 'none', borderRadius: 6, color: '#10B981', cursor: 'pointer' }}>
-                      <ExternalLink size={16} />
-                    </button>
-                    <button onClick={() => setShowMemberModal(team.id)}
-                      title="Add Member"
-                      style={{ padding: '0.375rem', background: 'rgba(99,102,241,0.1)', border: 'none', borderRadius: 6, color: '#6366F1', cursor: 'pointer' }}>
-                      <UserPlus size={16} />
-                    </button>
-                    <button onClick={() => { setShowLeaderModal(team.id); setLeaderForm({ leader_id: team.leader_id || '' }); }}
-                      title="Change Leader"
-                      style={{ padding: '0.375rem', background: 'rgba(245,158,11,0.1)', border: 'none', borderRadius: 6, color: '#D97706', cursor: 'pointer' }}>
-                      <UserCog size={16} />
-                    </button>
-                    <button onClick={() => deleteTeam(team.id)}
-                      title="Delete Team"
-                      style={{ padding: '0.375rem', background: 'rgba(239,68,68,0.1)', border: 'none', borderRadius: 6, color: 'var(--danger)', cursor: 'pointer' }}>
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                )}
-              </div>
 
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
-                Leader: <strong style={{ color: 'var(--text-main)' }}>{team.leader_name || 'N/A'}</strong>
-              </div>
-              <button onClick={() => navigate(`/teams/${team.id}`)}
-                style={{ width: '100%', padding: '0.5rem', background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)', borderRadius: 8, color: '#6366F1', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', marginBottom: '0.75rem' }}>
-                <ExternalLink size={14} /> Open Team Workspace
-              </button>
-
-              <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.75rem' }}>
-                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.5rem' }}>
-                  Members ({team.member_count})
+                <div className="team-leader">
+                  Leader: <strong>{team.leader_name || 'Not assigned'}</strong>
                 </div>
-                {team.members && team.members.length > 0 ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    {team.members.map(m => (
-                      <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.4rem 0.6rem', borderRadius: 6, backgroundColor: 'var(--surface-secondary)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <div style={{ width: 26, height: 26, borderRadius: '50%', backgroundColor: 'rgba(99,102,241,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem', fontWeight: 700, color: '#6366F1' }}>
-                            {m.name?.charAt(0)}
+
+                <button className="team-open-btn" onClick={() => navigate(`/teams/${team.id}`)}>
+                  <ExternalLink size={14} /> Open team workspace
+                </button>
+
+                <div className="team-members">
+                  <div className="team-members-label">Members ({team.member_count})</div>
+                  {team.members && team.members.length > 0 ? (
+                    <div className="member-list">
+                      {team.members.map(m => (
+                        <div key={m.id} className="member-chip">
+                          <div className="member-info">
+                            <div className="avatar avatar-sm">{m.name?.charAt(0)}</div>
+                            <div>
+                              <div className="member-name">{m.name}</div>
+                              <div className="member-role">{m.role}</div>
+                            </div>
                           </div>
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-main)' }}>{m.name}</div>
-                            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{m.role}</div>
-                          </div>
+                          {isAdmin && (
+                            <button className="btn-icon" onClick={() => removeMember(team.id, m.id)} aria-label={`Remove ${m.name}`}>
+                              <X size={14} />
+                            </button>
+                          )}
                         </div>
-                        {isAdmin && (
-                          <button onClick={() => removeMember(team.id, m.id)}
-                            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0.2rem' }}>
-                            <X size={14} />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No members yet.</p>
-                )}
+                      ))}
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No members yet.</p>
+                  )}
+                </div>
               </div>
-            </div>
-          );
+            );
           })}
         </div>
 
         {showLeaderChat && (
-          <div className="table-container" style={{ width: '400px', height: '600px', display: 'flex', flexDirection: 'column', padding: 0 }}>
-            <div style={{ padding: '1rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ fontWeight: 700, fontSize: '1rem' }}>Leaders' Communication Hub</h3>
+          <div className="chat-side-panel">
+            <div className="chat-side-header">
+              <h3><MessageSquare size={16} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6 }} />Leaders' hub</h3>
+              <button className="modal-close" onClick={() => setShowLeaderChat(false)} aria-label="Close chat">
+                <X size={16} />
+              </button>
             </div>
-            <div style={{ flex: 1, overflowY: 'auto', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              {leaderMessages.map(msg => (
-                <div key={msg.id} style={{ alignSelf: msg.sender_id === user?.id ? 'flex-end' : 'flex-start', maxWidth: '85%' }}>
-                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>{msg.sender_name}</div>
-                   <div style={{ padding: '0.6rem 0.8rem', borderRadius: '12px', backgroundColor: msg.sender_id === user?.id ? 'var(--primary)' : 'var(--surface-secondary)', color: msg.sender_id === user?.id ? 'white' : 'inherit', fontSize: '0.85rem' }}>
-                     {msg.content}
-                   </div>
+            <div className="chat-side-messages">
+              {leaderMessages.length === 0 && (
+                <div className="empty-state" style={{ padding: '1.5rem 0' }}>
+                  <MessageSquare size={28} />
+                  <p>No messages yet. Start the conversation.</p>
                 </div>
-              ))}
+              )}
+              {leaderMessages.map(msg => {
+                const isMine = msg.sender_id === user?.id;
+                return (
+                  <div key={msg.id} className={`chat-message ${isMine ? 'mine' : ''}`}>
+                    <div className="chat-bubble-wrap">
+                      {!isMine && <div className="chat-sender">{msg.sender_name}</div>}
+                      <div className="chat-bubble">{msg.content}</div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <form onSubmit={sendLeaderMessage} style={{ padding: '1rem', borderTop: '1px solid var(--border)', display: 'flex', gap: '0.5rem' }}>
-              <input 
-                type="text" 
-                className="form-input" 
-                style={{ marginBottom: 0 }} 
-                placeholder="Message other leaders..." 
+            <form onSubmit={sendLeaderMessage} className="chat-input-bar">
+              <input
+                type="text"
+                className="form-input"
+                placeholder="Message other leaders…"
                 value={leaderChatInput}
                 onChange={(e) => setLeaderChatInput(e.target.value)}
               />
-              <button type="submit" className="btn" style={{ width: 'auto' }}>Send</button>
+              <button type="submit" className="btn" aria-label="Send message">
+                <Send size={16} />
+              </button>
             </form>
           </div>
         )}
       </div>
 
-      {/* Create Team Modal */}
       {showTeamModal && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: '1rem' }}>
-          <div className="glass-card" style={{ maxWidth: 480, width: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Create Team</h2>
-              <button onClick={() => setShowTeamModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={20} /></button>
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setShowTeamModal(false); }}>
+          <div className="modal-card" style={{ maxWidth: '480px' }}>
+            <div className="modal-header">
+              <h2 className="modal-title"><Plus size={19} /> Create team</h2>
+              <button className="modal-close" onClick={() => setShowTeamModal(false)} aria-label="Close"><X size={18} /></button>
             </div>
             <form onSubmit={createTeam}>
               <div className="form-group">
-                <label>Team Name *</label>
+                <label>Team name</label>
                 <input required type="text" className="form-input" placeholder="e.g. Frontend Squad" value={teamForm.name} onChange={e => setTeamForm({...teamForm, name: e.target.value})} />
               </div>
               <div className="form-group">
                 <label>Department</label>
                 <select className="form-input" value={teamForm.department} onChange={e => setTeamForm({...teamForm, department: e.target.value})}>
-                  <option value="">Select Department</option>
+                  <option value="">Select department</option>
                   {Object.keys(DEPT_COLORS).map(d => <option key={d} value={d}>{d}</option>)}
                   <option value="Other">Other</option>
                 </select>
               </div>
               <div className="form-group">
-                <label>Team Lead</label>
+                <label>Team lead</label>
                 <select className="form-input" value={teamForm.leader_id} onChange={e => setTeamForm({...teamForm, leader_id: e.target.value})}>
-                  <option value="">— No Lead —</option>
+                  <option value="">— No lead —</option>
                   {employees.map(emp => <option key={emp.id} value={emp.id}>{emp.name} ({emp.role})</option>)}
                 </select>
               </div>
-              <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem' }}>
-                <button type="button" className="btn" style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-main)' }} onClick={() => setShowTeamModal(false)}>Cancel</button>
-                <button type="submit" className="btn">Create Team</button>
+              <div className="form-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowTeamModal(false)}>Cancel</button>
+                <button type="submit" className="btn">Create team</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Add Member Modal */}
       {showMemberModal && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: '1rem' }}>
-          <div className="glass-card" style={{ maxWidth: 400, width: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Add Team Member</h2>
-              <button onClick={() => setShowMemberModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={20} /></button>
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setShowMemberModal(null); }}>
+          <div className="modal-card" style={{ maxWidth: '420px' }}>
+            <div className="modal-header">
+              <h2 className="modal-title"><UserPlus size={19} /> Add team member</h2>
+              <button className="modal-close" onClick={() => setShowMemberModal(null)} aria-label="Close"><X size={18} /></button>
             </div>
             <form onSubmit={addMember}>
               <div className="form-group">
-                <label>Select Employee *</label>
+                <label>Select employee</label>
                 <select required className="form-input" value={memberForm.employee_id} onChange={e => setMemberForm({employee_id: e.target.value})}>
                   <option value="">Choose employee</option>
                   {employees.map(emp => <option key={emp.id} value={emp.id}>{emp.name} — {emp.role}</option>)}
                 </select>
               </div>
-              <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem' }}>
-                <button type="button" className="btn" style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-main)' }} onClick={() => setShowMemberModal(null)}>Cancel</button>
-                <button type="submit" className="btn">Add Member</button>
+              <div className="form-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowMemberModal(null)}>Cancel</button>
+                <button type="submit" className="btn">Add member</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Change Leader Modal */}
       {showLeaderModal && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: '1rem' }}>
-          <div className="glass-card" style={{ maxWidth: 420, width: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Change Team Leader</h2>
-              <button onClick={() => setShowLeaderModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={20} /></button>
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setShowLeaderModal(null); }}>
+          <div className="modal-card" style={{ maxWidth: '440px' }}>
+            <div className="modal-header">
+              <h2 className="modal-title"><UserCog size={19} /> Change team leader</h2>
+              <button className="modal-close" onClick={() => setShowLeaderModal(null)} aria-label="Close"><X size={18} /></button>
             </div>
             <form onSubmit={changeLeader}>
               <div className="form-group">
-                <label>Select New Team Leader *</label>
+                <label>Select new team leader</label>
                 <select required className="form-input" value={leaderForm.leader_id} onChange={e => setLeaderForm({ leader_id: e.target.value })}>
-                  <option value="">— Choose Employee —</option>
+                  <option value="">— Choose employee —</option>
                   {employees.map(emp => <option key={emp.id} value={emp.id}>{emp.name} — {emp.role}</option>)}
                 </select>
               </div>
-              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
-                The selected person will become the new team leader. They will be added to the team automatically if not already a member.
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1.25rem', lineHeight: 1.6 }}>
+                The selected person will become the new team leader and will be added to the team automatically if needed.
               </p>
-              <div style={{ display: 'flex', gap: '1rem' }}>
-                <button type="button" className="btn" style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-main)' }} onClick={() => setShowLeaderModal(null)}>Cancel</button>
-                <button type="submit" className="btn" style={{ backgroundColor: '#D97706', color: 'white' }}>Change Leader</button>
+              <div className="form-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowLeaderModal(null)}>Cancel</button>
+                <button type="submit" className="btn btn-warning">Change leader</button>
               </div>
             </form>
           </div>

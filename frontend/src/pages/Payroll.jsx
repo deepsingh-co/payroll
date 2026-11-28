@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import {
-  CreditCard, Plus, Download, X, TrendingUp, Zap,
-  CheckCircle, Clock, AlertCircle, Loader, Mail,
+  CreditCard, Download, X, TrendingUp, Zap,
+  CheckCircle, AlertCircle, Loader, Mail,
   ArrowRight, RefreshCw, ChevronDown, ChevronUp, Calendar,
-  DollarSign, Users, Activity
+  DollarSign, Users, Activity, ClipboardList, Building2, UserRound, Globe2
 } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -21,185 +21,130 @@ const fmtDate = (iso) => {
 };
 
 const STEP_ICONS = {
-  'Initiated':              <Zap size={14} />,
-  'Gathering Employees':    <Users size={14} />,
-  'Calculating Salaries':   <DollarSign size={14} />,
-  'Processing Payments':    <CreditCard size={14} />,
-  'Sending Notifications':  <Mail size={14} />,
-  'Completed':              <CheckCircle size={14} />,
-  'Error':                  <AlertCircle size={14} />,
+  'Initiated':              <Zap size={13} />,
+  'Gathering Employees':    <Users size={13} />,
+  'Calculating Salaries':   <DollarSign size={13} />,
+  'Processing Payments':    <CreditCard size={13} />,
+  'Sending Notifications':  <Mail size={13} />,
+  'Completed':              <CheckCircle size={13} />,
+  'Error':                  <AlertCircle size={13} />,
 };
 
-const STATUS_COLOR = {
-  done:        { bg: 'rgba(16,185,129,0.15)', c: '#10B981', border: '#10B981' },
-  in_progress: { bg: 'rgba(99,102,241,0.15)', c: '#818CF8', border: '#818CF8' },
-  failed:      { bg: 'rgba(239,68,68,0.15)',  c: '#EF4444', border: '#EF4444' },
-  pending:     { bg: 'rgba(107,114,128,0.1)', c: '#9CA3AF', border: '#4B5563' },
+const STEP_STATUS = {
+  done:        { bg: 'var(--success-bg)',       c: 'var(--success-text)', border: 'var(--success-text)' },
+  in_progress: { bg: 'var(--info-bg)',          c: 'var(--info-text)',    border: 'var(--info-text)' },
+  failed:      { bg: 'var(--danger-bg)',        c: 'var(--danger)',       border: 'var(--danger)' },
+  pending:     { bg: 'var(--surface-secondary)', c: 'var(--text-faint)',  border: 'var(--border-strong)' },
 };
 
-const TXN_STATUS_BADGE = {
-  completed:   { bg: '#10B981', label: 'Completed' },
-  failed:      { bg: '#EF4444', label: 'Failed' },
-  processing:  { bg: '#6366F1', label: 'Processing' },
-  notifying:   { bg: '#F59E0B', label: 'Notifying' },
-  calculating: { bg: '#3B82F6', label: 'Calculating' },
-  pending:     { bg: '#6B7280', label: 'Pending' },
+const TXN_BADGE = {
+  completed:   { className: 'completed',  label: 'Completed' },
+  failed:      { className: 'failed',     label: 'Failed' },
+  processing:  { className: 'processing', label: 'Processing' },
+  notifying:   { className: 'pending',    label: 'Notifying' },
+  calculating: { className: 'info',       label: 'Calculating' },
+  pending:     { className: 'neutral',    label: 'Pending' },
+};
+
+const TXN_PROGRESS = {
+  completed: '100%', failed: '100%', notifying: '80%',
+  processing: '60%', calculating: '40%',
 };
 
 /* ─── TransactionFlowCard ───────────────────────────────────────────────── */
 function TransactionFlowCard({ txn }) {
   const [expanded, setExpanded] = useState(false);
-  const badge = TXN_STATUS_BADGE[txn.status] || TXN_STATUS_BADGE.pending;
+  const badge = TXN_BADGE[txn.status] || TXN_BADGE.pending;
+  const isAuto = txn.triggered_by === 'auto';
 
   return (
-    <div style={{
-      background: 'var(--surface)',
-      border: '1px solid var(--border)',
-      borderRadius: 14,
-      marginBottom: '1rem',
-      overflow: 'hidden',
-      transition: 'box-shadow 0.2s',
-    }}
-      onMouseEnter={e => e.currentTarget.style.boxShadow = '0 4px 24px rgba(99,102,241,0.12)'}
-      onMouseLeave={e => e.currentTarget.style.boxShadow = 'none'}
-    >
-      {/* Header */}
+    <div className="txn-card">
       <div
+        className="txn-header"
         onClick={() => setExpanded(x => !x)}
-        style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '1rem 1.25rem', cursor: 'pointer', gap: '1rem'
-        }}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setExpanded(x => !x); }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{
-            width: 40, height: 40, borderRadius: 10,
-            background: txn.triggered_by === 'auto'
-              ? 'linear-gradient(135deg,#6366F1,#8B5CF6)'
-              : 'linear-gradient(135deg,#10B981,#059669)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center'
-          }}>
-            {txn.triggered_by === 'auto' ? <Zap size={18} color="#fff" /> : <CreditCard size={18} color="#fff" />}
+        <div className="txn-identity">
+          <div className={`txn-icon ${isAuto ? 'auto' : 'manual'}`}>
+            {isAuto ? <Zap size={18} /> : <CreditCard size={18} />}
           </div>
           <div>
-            <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
+            <div className="txn-title">
               Payroll — {txn.month}
-              <span style={{
-                marginLeft: 8, fontSize: '0.7rem', padding: '2px 8px',
-                borderRadius: 20, background: txn.triggered_by === 'auto'
-                  ? 'rgba(99,102,241,0.15)' : 'rgba(16,185,129,0.15)',
-                color: txn.triggered_by === 'auto' ? '#818CF8' : '#10B981',
-                fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5
-              }}>
-                {txn.triggered_by === 'auto' ? '⚡ Auto' : '✋ Manual'}
+              <span className="badge neutral" style={{ fontSize: '0.64rem', padding: '0.15rem 0.5rem' }}>
+                {isAuto ? 'Auto' : 'Manual'}
               </span>
             </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
+            <div className="txn-sub">
               {fmtDate(txn.created_at)} · {txn.total_employees} employee(s) · {fmt(txn.total_amount)}
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <span style={{
-            padding: '4px 12px', borderRadius: 20, fontSize: '0.75rem', fontWeight: 700,
-            background: badge.bg, color: '#fff', letterSpacing: 0.3
-          }}>{badge.label}</span>
+        <div className="txn-right">
+          <span className={`badge ${badge.className}`}>{badge.label}</span>
           {expanded ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
         </div>
       </div>
 
-      {/* Steps Timeline */}
       {expanded && (
-        <div style={{ padding: '0 1.25rem 1.25rem', borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
-          {/* Progress bar */}
-          <div style={{
-            height: 6, background: 'var(--surface-secondary)', borderRadius: 99, marginBottom: '1.25rem', overflow: 'hidden'
-          }}>
-            <div style={{
-              height: '100%',
-              width: txn.status === 'completed' ? '100%'
-                : txn.status === 'failed'      ? '100%'
-                : txn.status === 'notifying'   ? '80%'
-                : txn.status === 'processing'  ? '60%'
-                : txn.status === 'calculating' ? '40%'
-                : '10%',
-              background: txn.status === 'failed'
-                ? 'linear-gradient(90deg,#EF4444,#F87171)'
-                : 'linear-gradient(90deg,#6366F1,#10B981)',
-              borderRadius: 99,
-              transition: 'width 0.6s ease'
-            }} />
+        <div className="txn-body">
+          <div className="txn-progress">
+            <div
+              className="txn-progress-fill"
+              style={{
+                width: TXN_PROGRESS[txn.status] || '10%',
+                background: txn.status === 'failed'
+                  ? 'linear-gradient(90deg, #EF4444, #F87171)'
+                  : 'linear-gradient(90deg, #6366F1, #10B981)',
+              }}
+            />
           </div>
 
-          {/* Step list */}
-          <div style={{ position: 'relative' }}>
+          <div>
             {(txn.steps || []).map((step, i) => {
-              const sc = STATUS_COLOR[step.status] || STATUS_COLOR.pending;
+              const sc = STEP_STATUS[step.status] || STEP_STATUS.pending;
               const isLast = i === txn.steps.length - 1;
               return (
-                <div key={i} style={{ display: 'flex', gap: '0.75rem', marginBottom: isLast ? 0 : '0.5rem' }}>
-                  {/* icon + connector */}
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                    <div style={{
-                      width: 30, height: 30, borderRadius: '50%',
-                      background: sc.bg, border: `2px solid ${sc.border}`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: sc.c, flexShrink: 0, position: 'relative', zIndex: 1
-                    }}>
+                <div className="txn-step" key={i}>
+                  <div className="txn-step-rail">
+                    <div
+                      className="txn-step-dot"
+                      style={{ background: sc.bg, borderColor: sc.border, color: sc.c }}
+                    >
                       {step.status === 'in_progress'
-                        ? <Loader size={13} style={{ animation: 'spin 1s linear infinite' }} />
-                        : (STEP_ICONS[step.step] || <Activity size={13} />)
+                        ? <Loader size={12} className="animate-spin" />
+                        : (STEP_ICONS[step.step] || <Activity size={12} />)
                       }
                     </div>
                     {!isLast && (
-                      <div style={{
-                        width: 2, flexGrow: 1, minHeight: 20,
-                        background: `linear-gradient(${sc.border},var(--border))`,
-                        margin: '2px 0'
-                      }} />
+                      <div
+                        className="txn-step-line"
+                        style={{ background: `linear-gradient(${sc.border}, var(--border))` }}
+                      />
                     )}
                   </div>
-                  {/* content */}
-                  <div style={{ paddingBottom: isLast ? 0 : '0.5rem', flex: 1 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontWeight: 600, fontSize: '0.875rem', color: sc.c }}>{step.step}</span>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                  <div className="txn-step-content">
+                    <div className="txn-step-top">
+                      <span className="txn-step-name" style={{ color: sc.c }}>{step.step}</span>
+                      <span className="txn-step-time">
                         {step.timestamp ? new Date(step.timestamp).toLocaleTimeString('en-IN') : ''}
                       </span>
                     </div>
-                    {step.detail && (
-                      <div style={{
-                        fontSize: '0.78rem', color: 'var(--text-muted)',
-                        background: 'var(--surface-secondary)', borderRadius: 6,
-                        padding: '4px 10px', marginTop: 4
-                      }}>
-                        {step.detail}
-                      </div>
-                    )}
+                    {step.detail && <div className="txn-step-detail">{step.detail}</div>}
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Summary row */}
           {txn.status === 'completed' && (
-            <div style={{
-              marginTop: '1rem', padding: '0.75rem 1rem',
-              background: 'rgba(16,185,129,0.08)', borderRadius: 10,
-              border: '1px solid rgba(16,185,129,0.2)',
-              display: 'flex', gap: '2rem', flexWrap: 'wrap'
-            }}>
-              <span style={{ fontSize: '0.82rem', color: '#10B981' }}>
-                <strong>Paid:</strong> {fmt(txn.total_amount)}
-              </span>
-              <span style={{ fontSize: '0.82rem', color: '#10B981' }}>
-                <strong>Employees:</strong> {txn.total_employees}
-              </span>
-              <span style={{ fontSize: '0.82rem', color: '#10B981' }}>
-                <strong>Completed:</strong> {fmtDate(txn.completed_at)}
-              </span>
+            <div className="txn-summary">
+              <span><strong>Paid:</strong> {fmt(txn.total_amount)}</span>
+              <span><strong>Employees:</strong> {txn.total_employees}</span>
+              <span><strong>Completed:</strong> {fmtDate(txn.completed_at)}</span>
             </div>
           )}
         </div>
@@ -218,7 +163,7 @@ export default function Payroll() {
   const [transactions, setTxns]     = useState([]);
   const [loading, setLoading]       = useState(true);
   const [txnLoading, setTxnLoading] = useState(false);
-  const [activeTab, setActiveTab]   = useState('history'); // 'history' | 'transactions'
+  const [activeTab, setActiveTab]   = useState('history');
   const [showPayModal, setShowPayModal] = useState(false);
   const [payTarget, setPayTarget]   = useState({ type: 'all', value: '', month: '' });
   const [filterMonth, setFilterMonth] = useState('');
@@ -270,7 +215,6 @@ export default function Payroll() {
       const res = await api.post('/payroll/generate_all', payload);
       setPayrolls(prev => [...res.data.payrolls, ...prev]);
       setShowPayModal(false);
-      // refresh transactions so flow is visible
       await fetchTransactions();
       setActiveTab('transactions');
       alert(res.data.message);
@@ -288,175 +232,147 @@ export default function Payroll() {
   const totalGross = filtered.reduce((s, p) => s + (p.basic_salary || 0) + (p.bonus || 0) + (p.overtime_pay || 0), 0);
   const totalTax   = filtered.reduce((s, p) => s + (p.tax || 0) + (p.deductions || 0), 0);
 
-  /* ── Next auto-pay date (last day of current month) ── */
   const now       = new Date();
   const lastDay   = new Date(now.getFullYear(), now.getMonth() + 1, 0);
   const daysLeft  = Math.ceil((lastDay - now) / 86400000);
 
+  const payModalTitle = payTarget.type === 'branch'
+    ? <><Building2 size={19} /> Pay selected branch</>
+    : payTarget.type === 'employee'
+      ? <><UserRound size={19} /> Pay employee</>
+      : <><Globe2 size={19} /> Pay all employees</>;
+
   return (
     <>
-      {/* CSS for spin animation */}
-      <style>{`
-        @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
-        .tab-btn { background:none; border:none; cursor:pointer; padding:0.5rem 1.25rem;
-          font-size:0.88rem; font-weight:600; border-radius:8px; transition:all 0.2s; }
-        .tab-btn.active { background:var(--primary); color:#fff; }
-        .tab-btn:not(.active) { color:var(--text-muted); }
-        .tab-btn:not(.active):hover { background:var(--surface-secondary); color:var(--text-main); }
-      `}</style>
-
-      {/* ── Page Header ── */}
       <div className="page-header">
         <div>
+          <div className="page-eyebrow"><CreditCard size={13} /> Compensation</div>
           <h1 className="page-title">Payroll</h1>
-          <p style={{ color: 'var(--text-muted)' }}>
-            Manage salaries, view transaction flows &amp; auto-pay settings.
-          </p>
+          <p className="page-subtitle">Manage salaries, transaction flows and automated payment schedules.</p>
         </div>
         {isAdmin && (
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <button className="btn"
-              style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-main)', width: 'auto' }}
-              onClick={() => { setPayTarget({ type: 'branch', value: '', month: '' }); setShowPayModal(true); }}>
-              <CreditCard size={16} style={{ marginRight: '0.4rem' }} /> Pay By Branch
+          <div className="page-actions">
+            <button
+              className="btn btn-secondary"
+              onClick={() => { setPayTarget({ type: 'branch', value: '', month: '' }); setShowPayModal(true); }}
+            >
+              <Building2 size={16} /> Pay by branch
             </button>
-            <button className="btn" style={{ width: 'auto' }}
-              onClick={() => { setPayTarget({ type: 'all', value: '', month: '' }); setShowPayModal(true); }}>
-              <CreditCard size={16} style={{ marginRight: '0.4rem' }} /> Pay All Employees
+            <button
+              className="btn"
+              onClick={() => { setPayTarget({ type: 'all', value: '', month: '' }); setShowPayModal(true); }}
+            >
+              <CreditCard size={16} /> Pay all employees
             </button>
           </div>
         )}
       </div>
 
-      {/* ── Summary Cards ── */}
-      <div className="stats-grid" style={{ marginBottom: '1.5rem' }}>
+      <div className="stats-grid">
         <div className="stat-card">
           <div className="stat-info">
             <p>Total Net Payout</p>
-            <h3 style={{ fontSize: '1.4rem' }}>{fmt(totalNet)}</h3>
+            <h3 className="stat-value">{fmt(totalNet)}</h3>
           </div>
-          <div className="stat-icon" style={{ backgroundColor: 'rgba(16,185,129,0.1)', color: '#10B981' }}>
+          <div className="stat-icon" style={{ background: 'var(--success-bg)', color: 'var(--success-text)' }}>
             <CreditCard size={20} />
           </div>
         </div>
         <div className="stat-card">
           <div className="stat-info">
             <p>Total Gross</p>
-            <h3 style={{ fontSize: '1.4rem' }}>{fmt(totalGross)}</h3>
+            <h3 className="stat-value">{fmt(totalGross)}</h3>
           </div>
-          <div className="stat-icon" style={{ backgroundColor: 'rgba(99,102,241,0.1)', color: '#6366F1' }}>
+          <div className="stat-icon" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>
             <TrendingUp size={20} />
           </div>
         </div>
         <div className="stat-card">
           <div className="stat-info">
             <p>Tax &amp; Deductions</p>
-            <h3 style={{ fontSize: '1.4rem' }}>{fmt(totalTax)}</h3>
+            <h3 className="stat-value">{fmt(totalTax)}</h3>
           </div>
-          <div className="stat-icon" style={{ backgroundColor: 'rgba(239,68,68,0.1)', color: '#EF4444' }}>
+          <div className="stat-icon" style={{ background: 'var(--danger-bg)', color: 'var(--danger)' }}>
             <Download size={20} />
           </div>
         </div>
 
-        {/* Auto-pay countdown card */}
         {isAdmin && (
-          <div className="stat-card" style={{ background: 'linear-gradient(135deg,rgba(99,102,241,0.12),rgba(139,92,246,0.12))', border: '1px solid rgba(99,102,241,0.3)' }}>
+          <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.12), rgba(139,92,246,0.12))', borderColor: 'rgba(99,102,241,0.3)' }}>
             <div className="stat-info">
               <p>Next Auto-Pay</p>
-              <h3 style={{ fontSize: '1.3rem', color: '#818CF8' }}>
+              <h3 className="stat-value" style={{ color: 'var(--primary)' }}>
                 {lastDay.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
               </h3>
-              <p style={{ fontSize: '0.78rem', color: '#818CF8', marginTop: 2 }}>
-                {daysLeft === 0 ? '🔥 Runs tonight at 23:00 UTC' : `in ${daysLeft} day${daysLeft !== 1 ? 's' : ''}`}
+              <p style={{ fontSize: '0.72rem', color: 'var(--primary)', marginTop: 2, textTransform: 'none', letterSpacing: 0 }}>
+                {daysLeft === 0 ? 'Runs tonight at 23:00 UTC' : `in ${daysLeft} day${daysLeft !== 1 ? 's' : ''}`}
               </p>
             </div>
-            <div className="stat-icon" style={{ backgroundColor: 'rgba(99,102,241,0.15)', color: '#818CF8' }}>
+            <div className="stat-icon" style={{ background: 'rgba(99,102,241,0.16)', color: 'var(--primary)' }}>
               <Zap size={20} />
             </div>
           </div>
         )}
       </div>
 
-      {/* ── Tabs (admin only) ── */}
       {isAdmin && (
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', background: 'var(--surface)', padding: '0.35rem', borderRadius: 10, width: 'fit-content', border: '1px solid var(--border)' }}>
+        <div className="tabs">
           <button className={`tab-btn ${activeTab === 'history' ? 'active' : ''}`} onClick={() => setActiveTab('history')}>
-            📋 Payroll History
+            <ClipboardList size={15} /> Payroll history
           </button>
           <button className={`tab-btn ${activeTab === 'transactions' ? 'active' : ''}`} onClick={() => { setActiveTab('transactions'); fetchTransactions(); }}>
-            ⚡ Transaction Flow
+            <Zap size={15} /> Transaction flow
             {transactions.length > 0 && (
-              <span style={{ marginLeft: 6, background: '#6366F1', color: '#fff', borderRadius: 99, padding: '1px 7px', fontSize: '0.72rem' }}>
+              <span className="nav-item-badge" style={{ background: activeTab === 'transactions' ? 'rgba(255,255,255,0.24)' : 'var(--primary-soft)', color: activeTab === 'transactions' ? '#fff' : 'var(--primary)' }}>
                 {transactions.length}
               </span>
             )}
           </button>
           {activeTab === 'transactions' && (
-            <button onClick={fetchTransactions} title="Refresh"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '0.25rem 0.5rem' }}>
-              <RefreshCw size={15} style={txnLoading ? { animation: 'spin 1s linear infinite' } : {}} />
+            <button className="btn-icon" onClick={fetchTransactions} title="Refresh transactions" aria-label="Refresh transactions">
+              <RefreshCw size={15} className={txnLoading ? 'animate-spin' : ''} />
             </button>
           )}
         </div>
       )}
 
-      {/* ══════════════════════════════════════════════════════════════════
-          TAB: TRANSACTION FLOW
-      ══════════════════════════════════════════════════════════════════ */}
       {activeTab === 'transactions' && isAdmin && (
         <>
-          {/* How It Works banner */}
-          <div style={{
-            background: 'linear-gradient(135deg,rgba(99,102,241,0.1),rgba(16,185,129,0.08))',
-            border: '1px solid rgba(99,102,241,0.25)', borderRadius: 14,
-            padding: '1rem 1.25rem', marginBottom: '1.5rem',
-            display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Zap size={18} color="#818CF8" />
-              <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#818CF8' }}>Auto-Payroll Flow</span>
-            </div>
-            {[
-              ['1', 'Month End Detected', '#6366F1'],
-              ['→', '', 'var(--text-muted)'],
-              ['2', 'Salaries Calculated', '#3B82F6'],
-              ['→', '', 'var(--text-muted)'],
-              ['3', 'Payments Processed', '#10B981'],
-              ['→', '', 'var(--text-muted)'],
-              ['4', 'Emails Sent', '#F59E0B'],
-              ['→', '', 'var(--text-muted)'],
-              ['5', 'Completed ✓', '#10B981'],
-            ].map(([num, label, color], i) =>
-              label ? (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div className="panel" style={{ marginBottom: '1.5rem', background: 'linear-gradient(135deg, rgba(99,102,241,0.08), rgba(16,185,129,0.06))', borderColor: 'rgba(99,102,241,0.2)' }}>
+            <div className="panel-body" style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Zap size={17} color="var(--primary)" />
+                <span style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--primary)' }}>Auto-payroll flow</span>
+              </div>
+              {[
+                ['1', 'Month end detected', 'var(--primary)'],
+                ['2', 'Salaries calculated', 'var(--info)'],
+                ['3', 'Payments processed', 'var(--secondary)'],
+                ['4', 'Emails sent', 'var(--warning)'],
+                ['5', 'Completed', 'var(--secondary)'],
+              ].map(([num, label, color], i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                   <span style={{
                     width: 24, height: 24, borderRadius: '50%', background: color,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: '0.72rem', fontWeight: 800, color: '#fff', flexShrink: 0
+                    fontSize: '0.7rem', fontWeight: 800, color: '#fff', flexShrink: 0
                   }}>{num}</span>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>{label}</span>
+                  <span style={{ fontSize: '0.77rem', fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>{label}</span>
+                  {i < 4 && <ArrowRight size={13} color="var(--text-faint)" />}
                 </div>
-              ) : (
-                <ArrowRight key={i} size={14} color={color} />
-              )
-            )}
+              ))}
+            </div>
           </div>
 
           {txnLoading ? (
-            <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-              <Loader size={28} style={{ animation: 'spin 1s linear infinite', marginBottom: 8 }} />
-              <p>Loading transactions...</p>
-            </div>
+            <div className="loading-state"><div className="spinner" /><p>Loading transactions…</p></div>
           ) : transactions.length === 0 ? (
-            <div style={{
-              textAlign: 'center', padding: '4rem 2rem',
-              background: 'var(--surface)', borderRadius: 14, border: '1px solid var(--border)'
-            }}>
-              <Activity size={40} color="var(--text-muted)" style={{ marginBottom: '1rem' }} />
-              <h3 style={{ color: 'var(--text-muted)', fontWeight: 600 }}>No transactions yet</h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 6 }}>
-                Click <strong>Pay All Employees</strong> to run the first payroll and see the flow here.
-              </p>
+            <div className="panel">
+              <div className="empty-state">
+                <Activity size={38} />
+                <h3>No transactions yet</h3>
+                <p>Run a payroll to see the automated flow appear here.</p>
+              </div>
             </div>
           ) : (
             transactions.map(t => <TransactionFlowCard key={t.id} txn={t} />)
@@ -464,22 +380,23 @@ export default function Payroll() {
         </>
       )}
 
-      {/* ══════════════════════════════════════════════════════════════════
-          TAB: PAYROLL HISTORY
-      ══════════════════════════════════════════════════════════════════ */}
       {(activeTab === 'history' || !isAdmin) && (
         <>
-          {/* Process individual employees table */}
           {isAdmin && (
             <>
-              <h2 style={{ fontSize: '1.05rem', marginBottom: '1rem' }}>Process Payments</h2>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+                <div>
+                  <h2 className="section-title" style={{ marginBottom: 0 }}>Process payments</h2>
+                  <p className="section-subtitle">Run payroll for an individual employee.</p>
+                </div>
+              </div>
               <div className="table-container" style={{ marginBottom: '2rem' }}>
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>Employee Name</th>
+                      <th>Employee</th>
                       <th>Department</th>
-                      <th>Base Salary / yr</th>
+                      <th>Base salary / yr</th>
                       <th>Status</th>
                       <th style={{ textAlign: 'right' }}>Action</th>
                     </tr>
@@ -488,16 +405,23 @@ export default function Payroll() {
                     {employees.map(emp => (
                       <tr key={emp.id}>
                         <td>
-                          <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{emp.name}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{emp.email || `ID #${emp.id}`}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                            <div className="avatar avatar-sm">{emp.name?.charAt(0)}</div>
+                            <div>
+                              <div className="cell-title">{emp.name}</div>
+                              <div className="cell-sub">{emp.email || `ID #${emp.id}`}</div>
+                            </div>
+                          </div>
                         </td>
                         <td>{emp.department}</td>
                         <td>{fmt(emp.salary)}</td>
                         <td><span className={`badge ${emp.status === 'active' ? 'active' : 'inactive'}`}>{emp.status}</span></td>
                         <td style={{ textAlign: 'right' }}>
                           <button
+                            className="action-btn"
+                            style={{ background: 'var(--success-bg)', color: 'var(--success-text)' }}
                             onClick={() => { setPayTarget({ type: 'employee', value: emp.id, month: '' }); setShowPayModal(true); }}
-                            style={{ background: 'rgba(16,185,129,0.1)', border: 'none', color: '#10B981', cursor: 'pointer', padding: '0.35rem 0.8rem', borderRadius: 6, fontWeight: 600, fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                          >
                             <CreditCard size={13} /> Pay
                           </button>
                         </td>
@@ -509,61 +433,55 @@ export default function Payroll() {
             </>
           )}
 
-          {/* Month Filter */}
           {months.length > 0 && (
-            <div style={{ marginBottom: '1rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="month-filter">
               <Calendar size={15} color="var(--text-muted)" />
-              <button
-                onClick={() => setFilterMonth('')}
-                style={{ padding: '0.3rem 0.8rem', borderRadius: 20, border: '1px solid var(--border)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', background: !filterMonth ? 'var(--primary)' : 'var(--surface)', color: !filterMonth ? '#fff' : 'var(--text-main)' }}>
-                All Months
+              <button className={`month-chip ${!filterMonth ? 'active' : ''}`} onClick={() => setFilterMonth('')}>
+                All months
               </button>
               {months.map(m => (
-                <button key={m} onClick={() => setFilterMonth(m)}
-                  style={{ padding: '0.3rem 0.8rem', borderRadius: 20, border: '1px solid var(--border)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', background: filterMonth === m ? 'var(--primary)' : 'var(--surface)', color: filterMonth === m ? '#fff' : 'var(--text-main)' }}>
+                <button key={m} className={`month-chip ${filterMonth === m ? 'active' : ''}`} onClick={() => setFilterMonth(m)}>
                   {m}
                 </button>
               ))}
             </div>
           )}
 
-          <h2 style={{ fontSize: '1.05rem', marginBottom: '1rem' }}>Payroll History</h2>
+          <h2 className="section-title">Payroll history</h2>
           <div className="table-container">
             <table className="table">
               <thead>
                 <tr>
                   {isAdmin && <th>Employee</th>}
                   <th>Month</th>
-                  <th>Basic Salary</th>
+                  <th>Basic salary</th>
                   <th>Bonus</th>
                   <th>Overtime</th>
                   <th>Tax</th>
                   <th>Deductions</th>
-                  <th style={{ color: '#10B981' }}>Net Salary</th>
+                  <th style={{ color: 'var(--success-text)' }}>Net salary</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="8" style={{ textAlign: 'center', padding: '2rem' }}>Loading payroll...</td></tr>
+                  <tr><td colSpan="8"><div className="empty-state"><div className="spinner" /><p>Loading payroll…</p></div></td></tr>
                 ) : filtered.length === 0 ? (
-                  <tr><td colSpan="8" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-                    No payroll records found.
-                  </td></tr>
+                  <tr><td colSpan="8"><div className="empty-state"><CreditCard size={32} /><h3>No payroll records</h3><p>Payroll runs will appear here once processed.</p></div></td></tr>
                 ) : filtered.map(p => (
                   <tr key={p.id}>
                     {isAdmin && (
                       <td>
-                        <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{p.employee_name}</div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>#{p.employee_id?.slice(-6)}</div>
+                        <div className="cell-title">{p.employee_name}</div>
+                        <div className="cell-sub">#{p.employee_id?.slice(-6)}</div>
                       </td>
                     )}
-                    <td><span className="badge active">{p.month}</span></td>
+                    <td><span className="badge neutral">{p.month}</span></td>
                     <td>{fmt(p.basic_salary)}</td>
-                    <td style={{ color: '#10B981' }}>+{fmt(p.bonus)}</td>
-                    <td style={{ color: '#10B981' }}>+{fmt(p.overtime_pay)}</td>
-                    <td style={{ color: '#EF4444' }}>-{fmt(p.tax)}</td>
-                    <td style={{ color: '#EF4444' }}>-{fmt(p.deductions)}</td>
-                    <td style={{ fontWeight: 700, color: '#10B981' }}>{fmt(p.net_salary)}</td>
+                    <td style={{ color: 'var(--success-text)' }}>+{fmt(p.bonus)}</td>
+                    <td style={{ color: 'var(--success-text)' }}>+{fmt(p.overtime_pay)}</td>
+                    <td style={{ color: 'var(--danger)' }}>−{fmt(p.tax)}</td>
+                    <td style={{ color: 'var(--danger)' }}>−{fmt(p.deductions)}</td>
+                    <td style={{ fontWeight: 700, color: 'var(--success-text)' }}>{fmt(p.net_salary)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -572,25 +490,20 @@ export default function Payroll() {
         </>
       )}
 
-      {/* ══════════════════════════════════════════════════════════════════
-          PAY MODAL
-      ══════════════════════════════════════════════════════════════════ */}
       {showPayModal && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: '1rem' }}>
-          <div className="glass-card" style={{ maxWidth: 540, width: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 700 }}>
-                {payTarget.type === 'branch' ? '🏢 Pay Selected Branch' : payTarget.type === 'employee' ? '👤 Pay Employee' : '🌐 Pay All Employees'}
-              </h2>
-              <button onClick={() => setShowPayModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
-                <X size={20} />
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setShowPayModal(false); }}>
+          <div className="modal-card" style={{ maxWidth: '540px' }}>
+            <div className="modal-header">
+              <h2 className="modal-title">{payModalTitle}</h2>
+              <button className="modal-close" onClick={() => setShowPayModal(false)} aria-label="Close">
+                <X size={18} />
               </button>
             </div>
 
             <form onSubmit={handleGenerateAll}>
               {payTarget.type === 'branch' && (
                 <div className="form-group">
-                  <label>Select Branch / Department *</label>
+                  <label>Select branch / department</label>
                   <select required className="form-input" value={payTarget.value}
                     onChange={e => setPayTarget({ ...payTarget, value: e.target.value })}>
                     <option value="">— Select —</option>
@@ -601,22 +514,22 @@ export default function Payroll() {
                 </div>
               )}
 
-              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-                <label>Target Month *</label>
+              <div className="form-group">
+                <label>Target month</label>
                 <input required type="month" className="form-input" value={payTarget.month}
                   onChange={e => setPayTarget({ ...payTarget, month: e.target.value })} />
               </div>
 
               {payTarget.type === 'employee' && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem' }}>
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label>Additional Bonus (₹)</label>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label>Additional bonus (₹)</label>
                     <input type="number" min="0" step="0.01" className="form-input"
                       value={payTarget.bonus || ''}
                       onChange={e => setPayTarget({ ...payTarget, bonus: e.target.value })} />
                   </div>
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label>Extra Deductions (₹)</label>
+                  <div className="form-group">
+                    <label>Extra deductions (₹)</label>
                     <input type="number" min="0" step="0.01" className="form-input"
                       value={payTarget.deductions || ''}
                       onChange={e => setPayTarget({ ...payTarget, deductions: e.target.value })} />
@@ -624,35 +537,33 @@ export default function Payroll() {
                 </div>
               )}
 
-              {/* Auto-calc explanation */}
-              <div style={{
-                background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)',
-                borderRadius: 10, padding: '0.75rem 1rem', marginBottom: '1.25rem'
-              }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#818CF8', marginBottom: 6 }}>
-                  ⚡ Auto-Calculation Includes:
+              <div className="modal-note">
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '0.4rem' }}>
+                  Auto-calculation includes
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.7 }}>
-                  ✓ Basic Salary (annual ÷ 12)<br />
-                  ✓ Overtime (hours &gt; 12/day × 1.5× hourly rate)<br />
-                  ✓ Task Completion Bonus (₹500 per completed task)<br />
-                  ✓ Tax auto-deducted at 10% of basic salary<br />
-                  ✓ Email notification sent to each employee
-                </div>
+                <ul style={{ listStyle: 'none', display: 'grid', gap: '0.3rem', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                  {[
+                    'Basic salary (annual ÷ 12)',
+                    'Overtime (hours > 12/day × 1.5× hourly rate)',
+                    'Task completion bonus (₹500 per completed task)',
+                    'Tax auto-deducted at 10% of basic salary',
+                    'Email notification sent to each employee',
+                  ].map(item => (
+                    <li key={item} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <CheckCircle size={13} color="var(--success-text)" /> {item}
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
-                <button type="button" className="btn"
-                  style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-main)', flex: 1 }}
-                  onClick={() => setShowPayModal(false)}>
+              <div className="form-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowPayModal(false)}>
                   Cancel
                 </button>
-                <button type="submit" className="btn"
-                  style={{ backgroundColor: '#10B981', color: 'white', flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                  disabled={processing}>
+                <button type="submit" className="btn btn-success" disabled={processing}>
                   {processing
-                    ? <><Loader size={16} style={{ animation: 'spin 1s linear infinite' }} /> Processing...</>
-                    : <><CreditCard size={16} /> Process &amp; Send Payment</>
+                    ? <><Loader size={16} className="animate-spin" /> Processing…</>
+                    : <><CreditCard size={16} /> Process &amp; send payment</>
                   }
                 </button>
               </div>
