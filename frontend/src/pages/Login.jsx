@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AuthShell from '../components/AuthShell';
 import { LogIn, ShieldCheck, UserRound } from 'lucide-react';
 
 export default function Login() {
-  const [email, setEmail]       = useState('');
-  const [password, setPassword] = useState('');
+  const [searchParams] = useSearchParams();
+  const demo = searchParams.get('demo');
+
+  const [email, setEmail]       = useState(demo === 'admin' ? 'admin@company.com' : demo === 'employee' ? 'alice@company.com' : '');
+  const [password, setPassword] = useState(demo === 'admin' ? 'admin123' : demo === 'employee' ? 'employee123' : '');
   const [error, setError]       = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -19,7 +22,7 @@ export default function Login() {
     setIsLoading(true);
     try {
       await login(email, password);
-      navigate('/');
+      navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.error || 'Invalid email or password.');
     } finally {

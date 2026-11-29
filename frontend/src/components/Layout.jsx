@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 
 const PAGE_TITLES = {
-  '/': 'Dashboard',
+  '/dashboard': 'Dashboard',
   '/employees': 'Employees',
   '/teams': 'Teams',
   '/tasks': 'Tasks',
@@ -39,7 +39,7 @@ export default function Layout() {
     {
       label: 'Workspace',
       items: [
-        { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={19} /> },
+        { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={19} /> },
         { name: 'Tasks', path: '/tasks', icon: <CheckSquare size={19} /> },
         { name: 'Progress', path: '/progress', icon: <TrendingUp size={19} /> },
       ],
